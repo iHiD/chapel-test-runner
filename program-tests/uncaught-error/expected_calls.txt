@@ -1,0 +1,6 @@
+@launched	programs.stdout	programs.structured_errors
+program_started	0
+move	7
+@error_raised	runtime	4	IllegalArgumentError	too many\tsteps	raw	uncaught IllegalArgumentError: too many\tsteps\n  main.chpl:4: thrown here\n  main.chpl:8: uncaught here
+@error_frame_added	4	main.chpl	
+@error_frame_added	8	main.chpl	

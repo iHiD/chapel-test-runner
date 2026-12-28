@@ -19,7 +19,8 @@ work_dir=$(mktemp -d)
 build_program() {
     rm -rf "${work_dir}/program"
     cp -r "$1" "${work_dir}/program"
-    bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
+    : > "${work_dir}/build-events"
+    INTEROP_CALLS="${work_dir}/build-events" bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
     build_exit_code=$?
 }
 
@@ -75,12 +76,12 @@ check "maze: output" "$(cat "${work_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout,program_started 0,move 3,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.structured_errors,program_started 0,move 3,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout,program_started 0,move 3,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.structured_errors,program_started 0,move 3,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
@@ -92,6 +93,8 @@ grep -q "^main.chpl:2: " "${work_dir}/build-output" || {
     exit_code=1
 }
 
+diff "${work_dir}/build-events" program-tests/does-not-compile/expected_events.txt || exit_code=1
+
 echo "does-not-compile: a program that wasn't built doesn't run"
 run_program 'ok'
 check "does-not-compile: exit code" "${program_exit_code}" 1
@@ -99,6 +102,20 @@ grep -q "Run bin/build-program.sh first" "${work_dir}/output" || {
     echo "does-not-compile: the output doesn't say that the program wasn't built"
     exit_code=1
 }
+
+echo "syntax-error: the build sends the error with its columns"
+build_program program-tests/syntax-error
+check "syntax-error: build exit code" "${build_exit_code}" 1
+diff "${work_dir}/build-events" program-tests/syntax-error/expected_events.txt || exit_code=1
+
+for name in runtime-error uncaught-error; do
+    echo "${name}: the run sends the error that stopped the program"
+    build_program "program-tests/${name}"
+    check "${name}: build exit code" "${build_exit_code}" 0
+    run_program 'ok'
+    diff "${work_dir}/received" "program-tests/${name}/expected_calls.txt" || exit_code=1
+    check "${name}: exit code" "${program_exit_code}" 1
+done
 
 rm -r "${work_dir}"
 exit ${exit_code}
