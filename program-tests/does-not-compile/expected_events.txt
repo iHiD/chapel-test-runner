@@ -1,0 +1,2 @@
+@launched	programs.stdout	programs.structured_errors
+@error_raised	compile	2		'missing' undeclared (first use this function)	raw	main.chpl:2: error: 'missing' undeclared (first use this function)

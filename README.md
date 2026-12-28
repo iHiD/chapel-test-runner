@@ -58,7 +58,22 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors as events
+
+If `chpl` fails, `bin/build-program.sh` passes its output to `structured-errors/errors.py`, which sends one `@error_raised` event for each error.
+A message such as `main.chpl:3: error: 'missing' undeclared` is a `compile` error on line 3, and `main.chpl:4: syntax error: near ';'` is a `syntax` error.
+For a syntax error, the script also loads Chapel's own parser (chapel-py, part of the Chapel package) to find the error's columns.
+Only the first syntax error is sent, because the ones after it usually follow from it.
+The context lines (`In function 'f':`) and notes go in the event's `raw` field.
+
+If the program fails, `bin/run-program.sh` passes its error output to the same script.
+A halt or a failed check, such as an array index out of bounds, prints `main.chpl:5: error: halt reached - array index out of bounds`, which is sent as a `runtime` error on line 5, with any notes after it added to the message.
+An error that no `catch` caught prints `uncaught IllegalArgumentError: ...` and the lines where it was thrown and where it left the program.
+That is sent as a `runtime` error of type `IllegalArgumentError` on the line where it was thrown, followed by an `@error_frame_added` for each of the two lines.
+An error in a file other than `main.chpl` has no line, and names the file in its `file` field.
+The error output still reaches stderr as it was.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
