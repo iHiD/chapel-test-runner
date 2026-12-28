@@ -1,0 +1,9 @@
+@launched	programs.stdout	programs.stdout_per_line
+program_started	0
+@stdout_written	7	a
+@stdout_written	8	\n
+move	9
+@stdout_written	4	walked 2\tsteps\n
+@stdout_written	11	3 and z\n
+@stdout_written	12	over lines\n
+@stdout_written	14	1 2 (1, b) 2.5 true\n

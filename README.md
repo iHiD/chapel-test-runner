@@ -58,7 +58,21 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+### Prints with their lines
+
+`bin/build-program.sh` compiles a copy of `main.chpl` with `stdout-per-line/overrides.chpl` added to its end, and that copy becomes the program.
+The added lines define `writeln`, `write` and `writef` in the student's own module, and Chapel prefers those to the standard ones.
+Each one has `pragma "insert line file info"`, which gives it the line of the code that calls it, as the world's functions get theirs.
+Chapel functions can be used before they are defined, so no line of the student's code moves.
+
+Each print is sent as `@stdout_written`, then the line and the printed text, on the calls pipe in place of stdout.
+`stdout-per-line/WorldsStdout.chpl` writes each one and flushes it, so prints stay in order with the world calls.
+Writes through `stdout` itself, such as `stdout.writeln`, reach stdout as before, with no line.
+
+If the copy fails to compile and its messages name only lines of the student's code, the build shows those messages.
+If the added lines caused the failure, the build compiles `main.chpl` as it is, and the run leaves `programs.stdout_per_line` out of `@launched`.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
