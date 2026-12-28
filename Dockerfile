@@ -10,5 +10,6 @@ RUN apt-get update && \
     rm -rf /tmp/chapel.deb /var/lib/apt/lists/*
 
 WORKDIR /opt/test-runner
+COPY stdout-per-line/ stdout-per-line/
 COPY bin/run.sh bin/build-program.sh bin/run-program.sh bin/
 ENTRYPOINT ["/opt/test-runner/bin/run.sh"]
