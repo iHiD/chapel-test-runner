@@ -58,7 +58,30 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+### Lines as they run
+
+`bin/build-program.sh` writes a traced copy of `main.chpl` with `line-trace/rewrite.py`, and compiles that copy as the program.
+The rewriter reads the program with chapel-py, the Python bindings to Chapel's own parser that ship in the Chapel package, so the image needs nothing new.
+It adds calls on the same lines as the code they trace, so every line keeps its number:
+
+- `__worlds_trace.line(N);` before each statement sends `@line_started`.
+- After a statement that sets one of the student's variables (an assignment such as `x += 1` or `a[i] = v`, a declaration with a value, or a method call such as `l.pushBack(4)`), `__worlds_trace.changed(N, "x", x);` sends `@variable_changed` with the value as `writeln` would print it.
+  A string is shown in quotes.
+- Each function body starts by sending its formals as changes on the function's first line.
+- Each loop body starts by sending the loop's line again.
+  A serial loop also sends its index.
+- A body without braces, such as `for i in r do x += i;`, gets braces on the same line.
+
+`line-trace/WorldsTrace.chpl` is the tracer, imported by a line added at the end of the copy.
+It writes each event and flushes it, so events stay in order with the world calls and nothing is lost if the program halts.
+The writer's own lock keeps apart the events of tasks that run at the same time.
+Inside `forall`, `coforall`, `cobegin` and `begin`, the copy sends lines, and changes only to variables declared inside them.
+After 10,000 lines the tracer sends `@lines_stopped` and stops sending lines and changes.
+
+If the copy fails to compile but `main.chpl` compiles, the statements on the lines named in the errors are left untraced and the copy is compiled once more.
+If that fails, or `main.chpl` fails too, the build compiles `main.chpl` as it is, and the run leaves `programs.executed_lines` out of `@launched`.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
