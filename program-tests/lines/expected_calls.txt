@@ -1,0 +1,32 @@
+@launched	programs.stdout	programs.executed_lines
+program_started	0
+@line_started	12
+@variable_changed	3	steps	2
+@line_started	4
+@variable_changed	4	done	0
+@line_started	5
+@line_started	6
+move	6
+@line_started	7
+@variable_changed	7	done	1
+@line_started	5
+@line_started	6
+move	6
+@line_started	7
+@variable_changed	7	done	2
+@line_started	9
+@variable_changed	12	walked	2
+@line_started	13
+turn_left	13
+@line_started	13
+turn_left	13
+@line_started	14
+@variable_changed	14	path	2 3
+@line_started	15
+@variable_changed	15	path	2 4
+@line_started	16
+@variable_changed	16	text	"a\tb"
+@line_started	17
+can_move	17
+@line_started	17
+move	17
