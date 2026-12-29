@@ -1,2 +1,2 @@
-@launched	programs.stdout	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 @error_raised	syntax	4		near ';'	start_column	9	end_line	4	end_column	10	raw	main.chpl:4: syntax error: near ';'

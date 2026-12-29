@@ -1,4 +1,10 @@
-@launched	programs.stdout	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 program_started	0
+@line_started	8
 move	8
+@line_started	9
+@variable_changed	3	i	7
+@line_started	4
+@variable_changed	4	steps	1 2 3
+@line_started	5
 @error_raised	runtime	5		array index out of bounds\nindex was 7 but array bounds are 0..2	raw	main.chpl:5: error: halt reached - array index out of bounds\nnote: index was 7 but array bounds are 0..2
