@@ -58,7 +58,8 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
+If the build fell back to a program without tracing or without line-aware prints, `bin/run-program.sh` leaves out `programs.executed_lines` or `programs.stdout_per_line`.
 
 ### Lines as they run
 
@@ -80,8 +81,36 @@ The writer's own lock keeps apart the events of tasks that run at the same time.
 Inside `forall`, `coforall`, `cobegin` and `begin`, the copy sends lines, and changes only to variables declared inside them.
 After 10,000 lines the tracer sends `@lines_stopped` and stops sending lines and changes.
 
-If the copy fails to compile but `main.chpl` compiles, the statements on the lines named in the errors are left untraced and the copy is compiled once more.
-If that fails, or `main.chpl` fails too, the build compiles `main.chpl` as it is, and the run leaves `programs.executed_lines` out of `@launched`.
+If the copy fails to compile, the build compiles `main.chpl` as it is, so its errors describe `main.chpl` as the student wrote it.
+If `main.chpl` compiles, the statements on the lines named in the copy's errors are left untraced, and the copy is compiled once more.
+
+### Errors as events
+
+If `chpl` fails, `bin/build-program.sh` passes its output to `structured-errors/errors.py`, which sends one `@error_raised` event for each error.
+A message such as `main.chpl:3: error: 'missing' undeclared` is a `compile` error on line 3, and `main.chpl:4: syntax error: near ';'` is a `syntax` error.
+For a syntax error, the script also loads Chapel's own parser (chapel-py, part of the Chapel package) to find the error's columns.
+Only the first syntax error is sent, because the ones after it usually follow from it.
+The context lines (`In function 'f':`) and notes go in the event's `raw` field.
+
+If the program fails, `bin/run-program.sh` passes its error output to the same script.
+A halt or a failed check, such as an array index out of bounds, prints `main.chpl:5: error: halt reached - array index out of bounds`, which is sent as a `runtime` error on line 5, with any notes after it added to the message.
+An error that no `catch` caught prints `uncaught IllegalArgumentError: ...` and the lines where it was thrown and where it left the program.
+That is sent as a `runtime` error of type `IllegalArgumentError` on the line where it was thrown, followed by an `@error_frame_added` for each of the two lines.
+An error in a file other than `main.chpl` has no line, and names the file in its `file` field.
+The error output still reaches stderr as it was.
+
+### Prints with their lines
+
+`bin/build-program.sh` adds `stdout-per-line/overrides.chpl` to the end of the traced copy of `main.chpl`.
+The added lines define `writeln`, `write` and `writef` in the student's own module, and Chapel prefers those to the standard ones.
+Each one has `pragma "insert line file info"`, which gives it the line of the code that calls it, as the world's functions get theirs.
+Chapel functions can be used before they are defined, so no line of the student's code moves.
+
+Each print is sent as `@stdout_written`, then the line and the printed text, on the calls pipe in place of stdout.
+`stdout-per-line/WorldsStdout.chpl` writes each one and flushes it, so prints stay in order with the world calls.
+Writes through `stdout` itself, such as `stdout.writeln`, reach stdout as before, with no line.
+
+If the traced copy fails to compile twice, the build tries a copy with these prints and no tracing.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

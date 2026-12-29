@@ -23,15 +23,18 @@ fi
 
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.
-# A program built from a traced copy of main.chpl sends each line it runs.
+# A program built from a traced copy of main.chpl sends each line it runs,
+# and one built with line-aware prints sends each print with its line.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    if [ -e "$1/.worlds-traced" ]; then
-        printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
-    else
-        printf '@launched\tprograms.stdout\n' >&9
-    fi
+    features='programs.stdout'
+    [ -e "$1/.worlds-traced" ] && features+=$'\tprograms.executed_lines'
+    features+=$'\tprograms.structured_errors'
+    [ -e "$1/.worlds-stdout" ] && features+=$'\tprograms.stdout_per_line'
+    printf '@launched\t%s\n' "${features}" >&9
 fi
+
+runner_dir=$(cd "$(dirname "$0")/.." && pwd)
 
 cd "$1" || exit 1
 
@@ -40,4 +43,14 @@ if [ ! -x program ]; then
     exit 1
 fi
 
-exec ./program
+# The program's error output goes through a file, so the error that stopped it can be sent as an event.
+# It still reaches the error output as it was.
+error_output=$(mktemp)
+./program 2> "${error_output}"
+exit_code=$?
+cat "${error_output}" >&2
+if (( exit_code != 0 )); then
+    python3 "${runner_dir}/structured-errors/errors.py" runtime "${error_output}"
+fi
+rm "${error_output}"
+exit "${exit_code}"

@@ -11,5 +11,7 @@ RUN apt-get update && \
 
 WORKDIR /opt/test-runner
 COPY line-trace/rewrite.py line-trace/WorldsTrace.chpl line-trace/
+COPY structured-errors/ structured-errors/
+COPY stdout-per-line/ stdout-per-line/
 COPY bin/run.sh bin/build-program.sh bin/run-program.sh bin/
 ENTRYPOINT ["/opt/test-runner/bin/run.sh"]
